@@ -114,9 +114,23 @@ class GpuSubmissionTracker {
   /// Submits [commandBuffer] and records it for completion tracking, calling
   /// [onCompleted] once the GPU finishes it.
   void submit(gpu.CommandBuffer commandBuffer, {void Function()? onCompleted}) {
+    submitSegment(
+      commandBuffer,
+      commandBuffer.submit,
+      onCompleted: onCompleted,
+    );
+  }
+
+  /// Uploads transients and tracks a native encoder segment without closing
+  /// its logical command buffer or flushing the graph that owns it.
+  void submitSegment(
+    gpu.CommandBuffer commandBuffer,
+    void Function({void Function(bool success)? completionCallback}) submit, {
+    void Function()? onCompleted,
+  }) {
     final int id = _recordAfterFlushHooks(commandBuffer);
     try {
-      commandBuffer.submit(
+      submit(
         completionCallback: (_) {
           complete(id);
           onCompleted?.call();

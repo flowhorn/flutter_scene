@@ -35,7 +35,7 @@ final class CommandBuffer {
   }
 
   void _nextBuffer() {
-    _buffer.submit();
+    rendererSubmissions.submitSegment(this, _buffer.submit);
     _buffer = gpuContext.createCommandBuffer();
     _encoding = false;
     _blitting = false;

@@ -8,6 +8,8 @@ import 'package:flutter_gpu/gpu.dart' hide CommandBuffer;
 import 'package:flutter_gpu/gpu.dart' as native show CommandBuffer;
 import 'package:flutter_scene/src/gpu/shared/encoded_image_types.dart';
 import 'package:flutter_scene/src/gpu/shared/shader_library_sources.dart';
+import 'package:flutter_scene/src/render/frame_transients.dart'
+    show rendererSubmissions;
 
 import '../shared/external_target.dart';
 import '../shared/gpu_capabilities.dart';
