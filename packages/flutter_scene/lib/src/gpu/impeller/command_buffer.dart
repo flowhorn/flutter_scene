@@ -2,6 +2,11 @@ part of '_gpu.dart';
 
 CommandBuffer createCommandBuffer() => CommandBuffer._();
 
+GpuPresentStatus presentSurfaceFrame(
+  GpuSurfaceFrame frame,
+  CommandBuffer buffer,
+) => frame.present(buffer._buffer);
+
 /// Keeps the graph's logical command buffer while submitting individual
 /// encoder passes on Metal. Flutter GPU 3.50 opens each encoder at pass
 /// creation and ends it on submission. Metal allows one open encoder.

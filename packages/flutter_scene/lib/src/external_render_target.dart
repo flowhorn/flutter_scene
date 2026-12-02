@@ -145,7 +145,7 @@ class ExternalRenderTarget {
     final frame = surfaceFrame;
     if (frame == null || _leaseEnded) return;
     // A present that throws leaves the lease open, for the discard to end.
-    _presentStatus = frame.present(commandBuffer);
+    _presentStatus = gpu.presentSurfaceFrame(frame, commandBuffer);
     _leaseEnded = true;
   }
 

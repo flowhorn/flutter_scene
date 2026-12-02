@@ -23,3 +23,8 @@ part 'types.dart';
 part 'vertex_layout.dart';
 
 CommandBuffer createCommandBuffer() => gpuContext.createCommandBuffer();
+
+GpuPresentStatus presentSurfaceFrame(
+  GpuSurfaceFrame frame,
+  CommandBuffer buffer,
+) => frame.present(buffer);

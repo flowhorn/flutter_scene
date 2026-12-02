@@ -21,3 +21,8 @@ part 'surface.dart';
 part 'texture_arrays.dart';
 
 CommandBuffer createCommandBuffer() => gpuContext.createCommandBuffer();
+
+GpuPresentStatus presentSurfaceFrame(
+  GpuSurfaceFrame frame,
+  CommandBuffer buffer,
+) => frame.present(buffer);
