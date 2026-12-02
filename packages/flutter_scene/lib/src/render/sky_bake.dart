@@ -165,7 +165,7 @@ void _renderFace(
   gpu.Texture face,
   int faceResolution,
 ) {
-  final commandBuffer = gpu.gpuContext.createCommandBuffer();
+  final commandBuffer = gpu.createCommandBuffer();
   final pass = commandBuffer.createRenderPass(
     gpu.RenderTarget.singleColor(
       gpu.ColorAttachment(texture: face, clearValue: Vector4.zero()),
@@ -236,7 +236,7 @@ void _assembleEquirect(
   final stages = mipCount > 1
       ? (mipStages ?? _createEquirectMipStages(equirect)!)
       : null;
-  final commandBuffer = gpu.gpuContext.createCommandBuffer();
+  final commandBuffer = gpu.createCommandBuffer();
   final pass = commandBuffer.createRenderPass(
     gpu.RenderTarget.singleColor(
       gpu.ColorAttachment(
@@ -305,7 +305,7 @@ gpu.Texture _createShTarget() {
 // Projects the equirect radiance onto 9 diffuse-irradiance SH coefficients
 // (a 9x1 texture, coefficient i at texel i) entirely on the GPU.
 void _projectSh(gpu.Texture equirect, gpu.Texture sh) {
-  final commandBuffer = gpu.gpuContext.createCommandBuffer();
+  final commandBuffer = gpu.createCommandBuffer();
   final pass = commandBuffer.createRenderPass(
     gpu.RenderTarget.singleColor(
       gpu.ColorAttachment(texture: sh, clearValue: Vector4.zero()),

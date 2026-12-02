@@ -44,7 +44,7 @@ void encodeShComposite(
   double environmentScale = 1.0,
 }) {
   final writer = transientsBuffer ?? uniformTransients;
-  final commandBuffer = gpu.gpuContext.createCommandBuffer();
+  final commandBuffer = gpu.createCommandBuffer();
   final pass = commandBuffer.createRenderPass(
     gpu.RenderTarget.singleColor(gpu.ColorAttachment(texture: target)),
   );

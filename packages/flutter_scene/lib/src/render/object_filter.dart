@@ -107,7 +107,7 @@ void renderObjectMask({
       depthClearValue: raster.clearDepth,
     ),
   );
-  final commandBuffer = gpu.gpuContext.createCommandBuffer();
+  final commandBuffer = gpu.createCommandBuffer();
   final renderPass = commandBuffer.createRenderPass(renderTarget);
   final encoder = _ObjectMaskEncoder(
     renderPass,

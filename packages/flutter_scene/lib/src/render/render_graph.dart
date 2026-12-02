@@ -592,13 +592,13 @@ class RenderGraphContext {
   /// returns the shared frame command buffer; otherwise creates a fresh one.
   gpu.CommandBuffer beginCommandBuffer() {
     if (!_batchCommandBuffers) {
-      final created = gpu.gpuContext.createCommandBuffer();
+      final created = gpu.createCommandBuffer();
       _openUnbatchedCommandBuffers.add(created);
       return created;
     }
     final existing = _sharedCommandBuffer;
     if (existing != null) return existing;
-    final created = gpu.gpuContext.createCommandBuffer();
+    final created = gpu.createCommandBuffer();
     _sharedCommandBuffer = created;
     _registerFlushHook();
     return created;

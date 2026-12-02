@@ -63,7 +63,7 @@ GpuComputePipeline createComputePipeline(Shader computeShader) {
 GpuComputePass createComputePass(CommandBuffer commandBuffer) {
   if (!supportsCompute) _noCompute();
   return GpuComputePass._(
-    (commandBuffer as dynamic).createComputePass() as Object,
+    (commandBuffer._beginNativePass() as dynamic).createComputePass() as Object,
   );
 }
 

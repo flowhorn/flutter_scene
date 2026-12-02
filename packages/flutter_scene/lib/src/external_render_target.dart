@@ -197,7 +197,7 @@ class FrameCompletion {
     Iterable<ExternalRenderTarget> present = const [],
   }) {
     final completer = Completer<void>();
-    final commandBuffer = gpu.gpuContext.createCommandBuffer();
+    final commandBuffer = gpu.createCommandBuffer();
     for (final target in present) {
       target.presentSurfaceFrame(commandBuffer);
     }

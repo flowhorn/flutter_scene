@@ -439,7 +439,7 @@ class GpuParticleSystem {
     if (_disposed) return;
     final job = buildStepDispatch(dt);
     if (job != null) {
-      final cmd = gpu.gpuContext.createCommandBuffer();
+      final cmd = gpu.createCommandBuffer();
       final pass = gpu.createComputePass(cmd);
       final shader = job.pipeline.shader;
       pass.bindPipeline(job.pipeline);

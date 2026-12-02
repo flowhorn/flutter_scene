@@ -415,7 +415,7 @@ class IrradianceTracePass extends RenderGraphPass {
     final blasTriangles = whole(trace._scene.blasTriangles!);
     final transients = context.transientsBuffer;
 
-    final commandBuffer = gpu.gpuContext.createCommandBuffer();
+    final commandBuffer = gpu.createCommandBuffer();
     final pass = gpu.createComputePass(commandBuffer);
 
     // Skinned meshes: rebuild each one's triangles from this frame's skinned
@@ -682,7 +682,7 @@ class IrradianceTracePass extends RenderGraphPass {
         enableShaderReadUsage: true,
       );
     }
-    final commandBuffer = gpu.gpuContext.createCommandBuffer();
+    final commandBuffer = gpu.createCommandBuffer();
     final renderPass = commandBuffer.createRenderPass(
       gpu.RenderTarget.singleColor(
         gpu.ColorAttachment(

@@ -889,7 +889,7 @@ class RenderGraphCapturer implements RenderGraphObserver, DrawRecorder {
       enableRenderTargetUsage: true,
       enableShaderReadUsage: true,
     );
-    final commandBuffer = gpu.gpuContext.createCommandBuffer();
+    final commandBuffer = gpu.createCommandBuffer();
     final renderPass = commandBuffer.createRenderPass(
       gpu.RenderTarget.singleColor(gpu.ColorAttachment(texture: copy)),
     );

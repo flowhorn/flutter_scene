@@ -150,7 +150,7 @@ void generateTextureMipmaps(
   final copyPipeline = resolvePipeline(vertexShader, copyShader);
   final linearClamp = RenderPassContext._linearClamp;
 
-  final cmd = gpu.gpuContext.createCommandBuffer();
+  final cmd = gpu.createCommandBuffer();
   void encodeCopy(gpu.Texture src, gpu.Texture dst, {int mipLevel = 0}) {
     final pass = cmd.createRenderPass(
       gpu.RenderTarget.singleColor(
@@ -439,18 +439,17 @@ class CustomHistoryStore {
 /// Callback supplied by `Scene` so [RenderPassContext.drawLitScene] renders
 /// with the active view's lighting, shadows, environment, and fog.
 @internal
-typedef SubSceneRenderer =
-    void Function({
-      required RenderGraphContext graphContext,
-      required gpu.Texture target,
-      required Camera camera,
-      required ui.Size dimensions,
-      required int layerMask,
-      Set<Node>? excludeNodes,
-      Vector4? clearColor,
-      required SubSceneDepthMode depthMode,
-      required bool includeSkybox,
-    });
+typedef SubSceneRenderer = void Function({
+  required RenderGraphContext graphContext,
+  required gpu.Texture target,
+  required Camera camera,
+  required ui.Size dimensions,
+  required int layerMask,
+  Set<Node>? excludeNodes,
+  Vector4? clearColor,
+  required SubSceneDepthMode depthMode,
+  required bool includeSkybox,
+});
 
 /// A named anchor point in the built-in render pipeline where a
 /// [CustomRenderPass] runs. Ordering within one stage follows the order the

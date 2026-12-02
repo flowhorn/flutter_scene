@@ -222,7 +222,7 @@ class IrradianceFieldState {
   }
 
   static void _clearTexture(gpu.Texture texture, [Vector4? clearValue]) {
-    final commandBuffer = gpu.gpuContext.createCommandBuffer();
+    final commandBuffer = gpu.createCommandBuffer();
     commandBuffer.createRenderPass(
       gpu.RenderTarget.singleColor(
         gpu.ColorAttachment(
@@ -365,7 +365,7 @@ class IrradianceInjectPass extends RenderGraphPass {
     info[36] = startRow.toDouble();
     info[37] = endRow.toDouble();
 
-    final commandBuffer = gpu.gpuContext.createCommandBuffer();
+    final commandBuffer = gpu.createCommandBuffer();
     for (final (target, output) in [
       (state._sampleGeometry!, 0.0),
       (state._sampleRadiance!, 1.0),
@@ -518,7 +518,7 @@ class IrradianceBlendPass extends RenderGraphPass {
     final (startRow, endRow) = state.scheduleRows(state.probeUpdateBudget);
     final reset = state._resetPending ? 1.0 : 0.0;
 
-    final commandBuffer = gpu.gpuContext.createCommandBuffer();
+    final commandBuffer = gpu.createCommandBuffer();
     final renderPass = commandBuffer.createRenderPass(
       gpu.RenderTarget.singleColor(
         gpu.ColorAttachment(texture: target, loadAction: gpu.LoadAction.load),
@@ -680,7 +680,7 @@ class IrradianceFilterPass extends RenderGraphPass {
     final blended = state._readHistory;
     final target = state._sampled!;
 
-    final commandBuffer = gpu.gpuContext.createCommandBuffer();
+    final commandBuffer = gpu.createCommandBuffer();
     final renderPass = commandBuffer.createRenderPass(
       gpu.RenderTarget.singleColor(
         gpu.ColorAttachment(texture: target, loadAction: gpu.LoadAction.load),
@@ -802,7 +802,7 @@ class IrradianceShPass extends RenderGraphPass {
       ..[8] = layout.shSlicesPerRow.toDouble()
       ..[9] = layout.shBlockHeight.toDouble();
 
-    final commandBuffer = gpu.gpuContext.createCommandBuffer();
+    final commandBuffer = gpu.createCommandBuffer();
     final renderPass = IrradianceInjectPass._fullscreenPass(
       commandBuffer,
       target,

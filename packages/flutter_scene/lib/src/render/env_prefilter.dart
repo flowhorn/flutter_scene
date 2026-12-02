@@ -415,7 +415,7 @@ void prefilterEquirectRadianceCubeFace(
   final roughness = forceMirror ? 0.0 : radianceBandRoughness(band);
   final vertexShader = baseShaderLibrary['FullscreenVertex']!;
   final fragmentShader = baseShaderLibrary['PrefilterRadianceCubeFragment']!;
-  final commandBuffer = gpu.gpuContext.createCommandBuffer();
+  final commandBuffer = gpu.createCommandBuffer();
   final renderPass = commandBuffer.createRenderPass(
     gpu.RenderTarget.singleColor(
       gpu.ColorAttachment(
@@ -535,7 +535,7 @@ void _prefilterPass(
   // and covers the whole render area (no atlas math, no discard).
   final mipLayout = atlas.mipLevelCount > 1;
   assert(!mipLayout || band >= 0, 'Mip-layout prefilters render per band');
-  final commandBuffer = gpu.gpuContext.createCommandBuffer();
+  final commandBuffer = gpu.createCommandBuffer();
   final renderPass = commandBuffer.createRenderPass(
     gpu.RenderTarget.singleColor(
       clear

@@ -179,7 +179,7 @@ class PlanarReflectionCapturePass extends RenderGraphPass {
         ),
       );
 
-      final downCmd = gpu.gpuContext.createCommandBuffer();
+      final downCmd = gpu.createCommandBuffer();
       final downPass = downCmd.createRenderPass(
         gpu.RenderTarget.singleColor(gpu.ColorAttachment(texture: filtered)),
       );
@@ -205,7 +205,7 @@ class PlanarReflectionCapturePass extends RenderGraphPass {
       drawCompat(downPass, 6);
       rendererSubmissions.submit(downCmd);
 
-      final copyCmd = gpu.gpuContext.createCommandBuffer();
+      final copyCmd = gpu.createCommandBuffer();
       final copyPass = copyCmd.createRenderPass(
         gpu.RenderTarget.singleColor(
           gpu.ColorAttachment(texture: _output, mipLevel: level),

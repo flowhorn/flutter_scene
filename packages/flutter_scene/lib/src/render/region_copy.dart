@@ -80,7 +80,7 @@ void copyTextureToRegion(
   ui.Color? background,
   bool decodeSrgb = false,
 }) {
-  final commandBuffer = gpu.gpuContext.createCommandBuffer();
+  final commandBuffer = gpu.createCommandBuffer();
   final renderPass = commandBuffer.createRenderPass(
     gpu.RenderTarget.singleColor(
       gpu.ColorAttachment(

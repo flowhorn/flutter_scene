@@ -83,7 +83,7 @@ class ComputeSkinning {
           item.preSkinnedSource = null;
           continue;
         }
-        commandBuffer ??= gpu.gpuContext.createCommandBuffer();
+        commandBuffer ??= gpu.createCommandBuffer();
         pass ??= gpu.createComputePass(commandBuffer)
           ..bindPipeline(shaders.pipeline);
         item.preSkinnedVertices = _encode(pass, shaders, item, source);

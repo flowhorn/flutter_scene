@@ -21,3 +21,5 @@ part 'host_buffer.dart';
 part 'surface_frame.dart';
 part 'types.dart';
 part 'vertex_layout.dart';
+
+CommandBuffer createCommandBuffer() => gpuContext.createCommandBuffer();

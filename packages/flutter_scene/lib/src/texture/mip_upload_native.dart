@@ -21,7 +21,7 @@ void uploadLevelsInto(gpu.Texture texture, List<MipLevel> levels) {
     gpu.StorageMode.hostVisible,
     total,
   );
-  final commandBuffer = gpu.gpuContext.createCommandBuffer();
+  final commandBuffer = gpu.createCommandBuffer();
   var offset = 0;
   for (var i = 0; i < levels.length; i++) {
     final bytes = ByteData.sublistView(levels[i].pixels);

@@ -199,7 +199,7 @@ class ShadowCatcherBakePass extends RenderGraphPass {
       ),
     );
     {
-      final commandBuffer = gpu.gpuContext.createCommandBuffer();
+      final commandBuffer = gpu.createCommandBuffer();
       final pass = commandBuffer.createRenderPass(
         gpu.RenderTarget.singleColor(
           gpu.ColorAttachment(
@@ -315,7 +315,7 @@ class ShadowCatcherBakePass extends RenderGraphPass {
     gpu.Texture target,
     Vector2 axis,
   ) {
-    final commandBuffer = gpu.gpuContext.createCommandBuffer();
+    final commandBuffer = gpu.createCommandBuffer();
     final pass = commandBuffer.createRenderPass(
       gpu.RenderTarget.singleColor(gpu.ColorAttachment(texture: target)),
     );

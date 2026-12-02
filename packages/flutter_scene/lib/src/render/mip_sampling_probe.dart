@@ -154,7 +154,7 @@ Future<bool> measureMipSampling() async {
   );
   final vertexShader = baseShaderLibrary['FullscreenVertex']!;
   final fragmentShader = baseShaderLibrary['CopyFragment']!;
-  final commandBuffer = gpu.gpuContext.createCommandBuffer();
+  final commandBuffer = gpu.createCommandBuffer();
   final renderPass = commandBuffer.createRenderPass(
     gpu.RenderTarget.singleColor(
       gpu.ColorAttachment(texture: target, clearValue: Vector4.zero()),

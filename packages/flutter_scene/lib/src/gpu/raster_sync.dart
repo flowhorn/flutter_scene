@@ -51,9 +51,7 @@ Future<void> awaitRasterThread({
   }
 
   try {
-    gpu.gpuContext.createCommandBuffer().submit(
-      completionCallback: (_) => done(),
-    );
+    gpu.createCommandBuffer().submit(completionCallback: (_) => done());
   } catch (_) {
     // No context, or a backend that cannot submit an empty command buffer.
     // Neither needs the rendezvous.

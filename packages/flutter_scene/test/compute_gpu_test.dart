@@ -106,7 +106,7 @@ void main() {
       return;
     }
     expect(
-      () => gpu.createComputePass(gpu.gpuContext.createCommandBuffer()),
+      () => gpu.createComputePass(gpu.createCommandBuffer()),
       throwsUnsupportedError,
     );
   });
@@ -152,7 +152,7 @@ void main() {
       enableRenderTargetUsage: false,
     );
 
-    final commandBuffer = gpu.gpuContext.createCommandBuffer();
+    final commandBuffer = gpu.createCommandBuffer();
     gpu.createComputePass(commandBuffer)
       ..bindPipeline(pipeline)
       ..bindStorageBuffer(input, _whole(source))
