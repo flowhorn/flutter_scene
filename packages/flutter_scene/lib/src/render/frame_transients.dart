@@ -117,6 +117,7 @@ class GpuSubmissionTracker {
     submitSegment(
       commandBuffer,
       commandBuffer.submit,
+      sealTransients: true,
       onCompleted: onCompleted,
     );
   }
@@ -126,9 +127,13 @@ class GpuSubmissionTracker {
   void submitSegment(
     gpu.CommandBuffer commandBuffer,
     void Function({void Function(bool success)? completionCallback}) submit, {
+    bool sealTransients = false,
     void Function()? onCompleted,
   }) {
-    final int id = _recordAfterFlushHooks(commandBuffer);
+    final int id = _recordAfterFlushHooks(
+      commandBuffer,
+      sealTransients: sealTransients,
+    );
     try {
       submit(
         completionCallback: (_) {
@@ -149,7 +154,10 @@ class GpuSubmissionTracker {
   @visibleForTesting
   int recordAfterFlushHooks() => _recordAfterFlushHooks(null);
 
-  int _recordAfterFlushHooks(gpu.CommandBuffer? submitting) {
+  int _recordAfterFlushHooks(
+    gpu.CommandBuffer? submitting, {
+    bool sealTransients = true,
+  }) {
     if (_beforeFlush.isNotEmpty && _flushingDepth == 0) {
       _flushingDepth++;
       try {
@@ -168,12 +176,12 @@ class GpuSubmissionTracker {
         _flushingDepth--;
       }
     }
-    return record();
+    return record(sealTransients: sealTransients);
   }
 
   /// Records a submission without a command buffer. Prefer [submit].
   @visibleForTesting
-  int record() {
+  int record({bool sealTransients = true}) {
     final int id = _lastId + 1;
     // Always upload staged transient bytes before this submission hits the
     // GPU, including when flushing a shared batch from inside a pre-flush
@@ -183,11 +191,13 @@ class GpuSubmissionTracker {
     for (final listener in _beforeUpload) {
       listener();
     }
-    if (_flushingDepth > 0) {
-      _deferredBeforeSubmit = true;
-    } else {
-      _deferredBeforeSubmit = false;
-      _notifyBeforeSubmit(id);
+    if (sealTransients) {
+      if (_flushingDepth > 0) {
+        _deferredBeforeSubmit = true;
+      } else {
+        _deferredBeforeSubmit = false;
+        _notifyBeforeSubmit(id);
+      }
     }
     _lastId = id;
     _pending.add(id);
