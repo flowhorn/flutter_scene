@@ -1,0 +1,26 @@
+{
+  "tile": 2,
+  "length": 0.2,
+  "split": 1,
+  "variation": 0.85,
+  "glow": 0.8,
+  "comb": [
+    0.35,
+    0,
+    0.25
+  ],
+  "tipTint": [
+    1.9,
+    1.35,
+    0.75
+  ],
+  "width": 0.0125,
+  "strands": 8000,
+  "segments": 3,
+  "loft": 0.8,
+  "clump": 0.22,
+  "rootShade": 0.8,
+  "roughness": 0.5,
+  "shine": 0.35,
+  "guides": 64
+}

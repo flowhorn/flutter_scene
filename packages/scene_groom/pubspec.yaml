@@ -1,0 +1,35 @@
+name: scene_groom
+description: Hair, fur and grass for any mesh in Scene.
+publish_to: none
+version: 0.1.0
+
+environment:
+  sdk: ^3.10.0
+resolution: workspace
+
+dependencies:
+  crypto: ^3.0.0
+  hooks: ^2.0.0
+  image: ^4.5.0
+  meta: ^1.15.0
+  scene: ^0.5.1
+  scene_3d: 0.25.4
+  scene_core: 0.25.4
+  vector_math: ^2.1.4
+
+dev_dependencies:
+  lints: ^5.1.0
+  test: ^1.25.15
+
+flutter:
+  assets:
+    # The compiled hair material, written by hook/build.dart.
+    - flutter_scene_generated/
+    - path: flutter_scene_generated/metal_ios/
+      platforms: [ios]
+    - path: flutter_scene_generated/metal_desktop/
+      platforms: [macos]
+    - path: flutter_scene_generated/opengl_es_vulkan/
+      platforms: [android, linux, windows]
+    - path: flutter_scene_generated/opengl_es/
+      platforms: [web]

@@ -1,0 +1,320 @@
+// Strands grown by growHair. Each is a ribbon that turns to the camera and is
+// cut into several fine hairs. The normal is the skin's and the tangent runs
+// along the hair. uv1 holds the position along the hair and its rank, which
+// decides how early it disappears with distance.
+
+material {
+  name: "Hair",
+  shading_model: lit,
+  culling: none,
+  alpha_to_coverage: true,
+  attributes: [
+    { type: vec4, name: from_root },
+    { type: vec4, name: follows },
+  ],
+  parameters: [
+    { type: sampler2d, name: base_color_texture, hint: default_white },
+    { type: vec4, name: base_color, default: [1.0, 1.0, 1.0, 1.0] },
+    // Root width in world units, and the world scale of the mesh, negative if
+    // it is mirrored.
+    { type: float, name: width, default: 0.002 },
+    { type: float, name: size, default: 1.0 },
+    // Distance at which the coat starts to thin out.
+    { type: float, name: full_distance, default: 4.0 },
+    { type: float, name: split, default: 6.0 },
+    { type: vec3, name: tip_tint, default: [1.0, 1.0, 1.0] },
+    { type: float, name: root_shade, default: 0.35 },
+    { type: float, name: roughness, default: 0.45 },
+    { type: float, name: shine, default: 0.5 },
+    { type: float, name: glow, default: 0.5 },
+    { type: float, name: variation, default: 0.35 },
+    // How far the guides moved. The frame is a parameter, so the velocity pass
+    // reads where they were in the last one.
+    { type: sampler2d, name: swing, stage: vertex },
+    { type: vec2, name: guides, default: [1.0, 1.0] },
+    { type: float, name: frame, default: 0.0 },
+    // All coats share one texture. This one starts at a place in it.
+    { type: float, name: start, default: 0.0 },
+    { type: vec2, name: sheet, default: [1.0, 1.0] },
+    { type: float, name: sway, default: 0.0 },
+    { type: float, name: flutter, default: 0.0 },
+    { type: float, name: time, default: 0.0 },
+    // For patches that repeat over the ground. The distance between the points
+    // of a grid of winds, which then replaces the guides.
+    { type: float, name: field, default: 0.0 },
+    // How often the color texture repeats per unit of ground, 0 if it belongs
+    // to the mesh.
+    { type: float, name: ground, default: 0.0 },
+    // Where the last hairs disappear, 0 for never.
+    { type: float, name: fade, default: 0.0 },
+    // Places that push the hair aside, with their radius.
+    { type: vec4, name: touch0, default: [0.0, 0.0, 0.0, 0.0] },
+    { type: vec4, name: touch1, default: [0.0, 0.0, 0.0, 0.0] },
+    { type: vec4, name: touch2, default: [0.0, 0.0, 0.0, 0.0] },
+    { type: vec4, name: touch3, default: [0.0, 0.0, 0.0, 0.0] },
+  ],
+  varyings: [
+    { type: float, name: along },
+    { type: float, name: rank },
+    { type: float, name: side },
+    { type: float, name: fullness },
+  ],
+}
+
+vertex {
+  vec4 GuideOffset(float guide, float row) {
+    vec2 sheet = material_params.sheet;
+    float place = material_params.start + row * material_params.guides.x + guide;
+    float line = floor((place + 0.5) / sheet.x);
+    return texture(swing, (vec2(place - line * sheet.x, line) + 0.5) / sheet);
+  }
+
+  // Adds a guide's offset at the place of this vertex, and its change from one
+  // point of the guide to the next.
+  void FollowGuide(float packed_guide, float point, float part, inout vec4 offset, inout vec3 turn) {
+    float guide = floor(packed_guide);
+    float weight = fract(packed_guide) / 0.999;
+    float row = material_params.frame * material_params.guides.y + point;
+    vec4 tip = GuideOffset(guide, row);
+    vec4 base = vec4(0.0, 0.0, 0.0, 1.0);
+    if (point > 0.5) base = GuideOffset(guide, row - 1.0);
+    offset += weight * mix(base, tip, part);
+    turn += weight * (tip.xyz - base.xyz);
+  }
+
+  // The wind at a place. The grid repeats, and the points nearest to the camera
+  // are the ones in use.
+  vec3 FieldOffset(vec2 at) {
+    vec2 side = material_params.guides;
+    vec2 cell = at / material_params.field - 0.5;
+    vec2 low = floor(cell);
+    vec2 part = cell - low;
+    vec2 a = mod(low, side);
+    vec2 b = mod(low + 1.0, side);
+    float first = material_params.frame * side.y;
+    vec3 near = mix(GuideOffset(a.x, first + a.y).xyz, GuideOffset(b.x, first + a.y).xyz, part.x);
+    vec3 far = mix(GuideOffset(a.x, first + b.y).xyz, GuideOffset(b.x, first + b.y).xyz, part.x);
+    return mix(near, far, part.y);
+  }
+
+  // The way from the root to this vertex at rest.
+  vec3 RestWay(VertexInputs vertex, vec3 normal, vec3 lean) {
+    return (normal * from_root.x + lean * from_root.y +
+            cross(normal, lean) * from_root.z * sign(material_params.size)) *
+           abs(material_params.size);
+  }
+
+  vec3 Lean(vec3 normal, vec3 hair) {
+    vec3 lean = hair - normal * dot(hair, normal);
+    float leaning = length(lean);
+    return leaning > 0.0005 ? lean / leaning : vec3(0.0);
+  }
+
+  // Presses hair away from a place and down. It has to be near the skin.
+  void Press(vec4 touch, vec3 root, vec3 normal, inout vec3 push) {
+    if (touch.w <= 0.0) return;
+    vec3 away = root - touch.xyz;
+    float height = -dot(away, normal);
+    away += normal * height;
+    float far = length(away) / touch.w;
+    float press = (1.0 - smoothstep(0.35, 1.0, far)) * (1.0 - smoothstep(0.6, 1.8, height / touch.w));
+    push += press * (away / max(far * touch.w, 1e-5) - 1.2 * normal);
+  }
+
+  float StrandHash(float n) { return fract(sin(n * 91.3458) * 47453.5453); }
+
+  // Bends the hair like the guides around it and keeps its length.
+  void Swing(inout VertexInputs vertex) {
+    float scale = abs(material_params.size);
+    vec3 normal = normalize(vertex.world_normal);
+    vec3 hair = normalize(vertex.world_tangent.xyz);
+    vec3 lean = Lean(normal, hair);
+    vec3 rest = RestWay(vertex, normal, lean);
+    vec3 root = vertex.world_position - rest;
+    float points = material_params.guides.y;
+    float place = from_root.w * points;
+    float point = clamp(floor(place), 0.0, points - 1.0);
+    vec4 offset = vec4(0.0);
+    vec3 turn = vec3(0.0);
+    if (material_params.field > 0.0) {
+      points = 1.0;
+      float along = min(from_root.w, 1.2);
+      vec3 blown = FieldOffset(root.xz);
+      offset = vec4(blown * along * sqrt(along), 1.0);
+      turn = blown * 1.5 * sqrt(along);
+    } else {
+      FollowGuide(follows.x, point, place - point, offset, turn);
+      FollowGuide(follows.y, point, place - point, offset, turn);
+      FollowGuide(follows.z, point, place - point, offset, turn);
+    }
+    float sway = material_params.sway;
+    // Each hair gives way a little more or less than its neighbors.
+    float flutter = material_params.flutter;
+    float own = StrandHash(vertex.uv1.y * 613.0);
+    vec3 pushed = offset.xyz * (sway * mix(1.0, 0.55 + 0.9 * own, min(2.0 * flutter, 1.0)));
+    vec3 bent = rest + pushed;
+    float reach = max(follows.w, 1e-9) * scale;
+    if (flutter > 0.0) {
+      // The more the wind bends it, the more it trembles to the sides.
+      float bend = min(length(pushed) / reach, 1.0);
+      float time = material_params.time;
+      float shake = sin(time * (7.0 + 6.0 * own) + 40.0 * own) +
+                    0.5 * sin(time * (17.0 + 9.0 * own) + 90.0 * own);
+      bent += cross(normal, lean) * (shake * flutter * (0.04 + bend) * 0.3 * reach * from_root.w * from_root.w);
+    }
+    vec3 push = vec3(0.0);
+    Press(material_params.touch0, root, normal, push);
+    Press(material_params.touch1, root, normal, push);
+    Press(material_params.touch2, root, normal, push);
+    Press(material_params.touch3, root, normal, push);
+    bent += push * (length(rest) * (0.3 + 0.7 * from_root.w));
+    // Only the guides know the skin. Keep the others from sinking in.
+    float height = dot(rest, normal);
+    bent += normal * max(min(height, 0.25 * height) - dot(bent, normal), 0.0);
+    float size = length(bent);
+    if (size > 1e-9) {
+      bent *= length(rest) * mix(1.0, offset.w, sway) / size;
+    }
+    vertex.world_position += bent - rest;
+    vec3 along_hair = hair + turn * (sway * points / reach) + push;
+    vertex.world_tangent.xyz = normalize(along_hair + normal * 1e-4);
+    // Hair that is blown over catches the light differently, so gusts show.
+    vertex.world_normal = normalize(normal + (bent - rest) * (0.9 * from_root.w / reach));
+  }
+
+  void Vertex(inout VertexInputs vertex) {
+    along = vertex.uv1.x;
+    rank = vertex.uv1.y;
+    side = sign(vertex.tangent.w);
+    fullness = abs(vertex.tangent.w);
+    if (material_params.ground > 0.0) {
+      vec3 normal = normalize(vertex.world_normal);
+      vec3 lean = Lean(normal, normalize(vertex.world_tangent.xyz));
+      vertex.uv = (vertex.world_position - RestWay(vertex, normal, lean)).xz * material_params.ground;
+    }
+    if (material_params.sway > 0.0) Swing(vertex);
+    vec3 view = vertex.camera_position - vertex.world_position;
+    // Keep this in step with hairShare in hair_mesh.dart.
+    float share = clamp(material_params.full_distance / max(length(view), 1e-4), 0.125, 1.0);
+    // Hairs shrink away one by one while the others get wider.
+    float present = share >= 1.0 ? 1.0 : 1.0 - smoothstep(0.8 * share, share, rank);
+    float taper = 1.0 - along * along * 0.6;
+    float half_width = 0.5 * material_params.width * taper * present / share;
+    vec3 across = cross(vertex.world_tangent.xyz, view);
+    float size = length(across);
+    across = size > 1e-6 ? across / size : vec3(0.0);
+    // A hair seen from its end is only a dot. A wide ribbon would also twist
+    // there, and its back would count as turned away from the light.
+    float wide = material_params.split < 1.5 ? 0.15 : 0.4;
+    half_width *= smoothstep(0.1 * wide, wide, size / max(length(view), 1e-4));
+    if (material_params.fade > 0.0) {
+      half_width *= 1.0 - smoothstep(0.75, 1.0, length(view) / material_params.fade);
+    }
+    vertex.world_position += across * (vertex.tangent.w * half_width);
+    // Round the ribbon a little, and lean the light towards the hair.
+    vertex.world_normal = normalize(
+        normalize(vertex.world_normal) + across * (side * 0.45));
+  }
+}
+
+fragment {
+  float HairHash(float n) { return fract(sin(n * 91.3458) * 47453.5453); }
+
+  void Surface(inout MaterialInputs material) {
+    // Fine hairs across the ribbon, each with its own length and place.
+    float hairs = material_params.split;
+    float x = (side * 0.5 + 0.5) * hairs;
+    float id = floor(min(x, hairs - 0.01));
+    float chance = HairHash(rank * 977.0 + id * 1.7);
+    float single = step(hairs, 1.5);
+    float end = mix(mix(0.55, 1.0, chance), 1.0, single);
+    float thick = 0.95 * (1.0 - along / end);
+    float middle = 0.5 + 0.25 * (HairHash(rank * 311.0 + id * 2.3) - 0.5) * (1.0 - single);
+    float pixel = max(fwidth(x), 1e-4);
+    float cut = clamp((0.5 * thick - abs(x - id - middle)) / pixel + 0.5, 0.0, 1.0);
+    // Hairs thinner than a pixel blend into their average.
+    float alpha = mix(cut, clamp(thick, 0.0, 1.0), smoothstep(0.6, 1.4, pixel));
+    // Each hair leaves the skin at its own place, so no ribbon shows an edge.
+    alpha *= max(single, smoothstep(0.0, 0.08, along - 0.16 * HairHash(rank * 173.0 + id * 3.1)));
+
+    vec4 skin = texture(base_color_texture, GetUV0());
+    vec3 color = SRGBToLinear(skin.rgb) * material_params.base_color.rgb *
+                 GetVertexColor().rgb;
+    float tone = 1.0 + material_params.variation * (HairHash(rank * 531.0 + id) - 0.5);
+    float tinted = smoothstep(0.1, 1.0, along) * (0.35 + 0.65 * HairHash(rank * 719.0 + id * 0.7));
+    color *= mix(vec3(1.0), material_params.tip_tint, tinted);
+    // Light reaches the roots of short hair.
+    float depth = fullness * fullness;
+    float shade = mix(1.0 - material_params.root_shade * depth, 1.0 + 0.08 * depth, smoothstep(0.0, 0.85, along));
+    material.base_color = vec4(color * tone * shade, alpha);
+    material.normal = normalize(GetWorldNormal());
+    material.roughness = material_params.roughness;
+    material.metallic = 0.0;
+    material.occlusion = mix(1.0 - 0.6 * material_params.root_shade * depth, 1.0, along);
+    PrepareMaterial(material);
+  }
+
+  float HairLobe(float width, float x) {
+    return exp(-0.5 * x * x / (width * width)) / (2.5066 * width);
+  }
+
+  float HairFresnel(float cosine) {
+    float x = 1.0 - clamp(cosine, 0.0, 1.0);
+    float x2 = x * x;
+    return 0.0465 + 0.9535 * x2 * x2 * x;
+  }
+
+  // Light on a thin, see-through fibre. Some of it reflects off the surface,
+  // some passes through, and some reflects inside and comes back colored. The
+  // lobes are the approximations in "Physically Based Hair Shading in Unreal",
+  // Karis 2016. The skin's normal still shapes the whole coat.
+  LightTerms Light(MaterialInputs material, LightContext light) {
+    vec3 hair = normalize(GetWorldTangent().xyz);
+    vec3 to_light = light.light_vector;
+    vec3 color = clamp(material.base_color.rgb, 0.001, 0.999);
+    float sin_l = clamp(dot(hair, to_light), -1.0, 1.0);
+    float sin_v = clamp(dot(hair, light.view), -1.0, 1.0);
+    float cos_l = sqrt(1.0 - sin_l * sin_l);
+    float cos_v = sqrt(1.0 - sin_v * sin_v);
+    float cos_d = max(cos(0.5 * abs(asin(sin_v) - asin(sin_l))), 0.05);
+    vec3 across_l = to_light - sin_l * hair;
+    vec3 across_v = light.view - sin_v * hair;
+    float cos_phi = dot(across_l, across_v) *
+                    inversesqrt(dot(across_l, across_l) * dot(across_v, across_v) + 1e-4);
+    float half_phi = sqrt(clamp(0.5 + 0.5 * cos_phi, 0.0, 1.0));
+    float facing = dot(material.normal, to_light);
+    float lobe = max(material.roughness * material.roughness, 0.02);
+    // Scales on a hair tilt its highlights towards the root and the tip.
+    const float tilt = 0.035;
+    float sum = sin_l + sin_v;
+
+    float shift = 2.0 * sin(-2.0 * tilt) *
+                  (cos(2.0 * tilt) * half_phi * cos_v - sin(2.0 * tilt) * sin_v);
+    float surface = HairLobe(max(lobe * 1.414 * half_phi, 0.01), sum - shift) * 0.25 * half_phi *
+                    HairFresnel(sqrt(clamp(0.5 + 0.5 * dot(to_light, light.view), 0.0, 1.0)));
+
+    float inner = HairFresnel(0.5 * cos_d);
+    vec3 inside = HairLobe(2.0 * lobe, sum - 4.0 * tilt) * (1.0 - inner) * (1.0 - inner) * inner *
+                  exp(17.0 * cos_phi - 16.78) * pow(color, vec3(0.8 / cos_d));
+
+    float bend = half_phi * (1.0 + 0.645 * (0.6 - 0.8 * cos_phi));
+    float enter = HairFresnel(cos_d * sqrt(clamp(1.0 - bend * bend, 0.0, 1.0)));
+    vec3 through = HairLobe(0.5 * lobe + 0.05, sum - tilt) * (1.0 - enter) * (1.0 - enter) *
+                   exp(-3.65 * cos_phi - 3.98) *
+                   pow(color, vec3(0.5 * sqrt(max(1.0 - bend * bend * 0.416, 0.0)) / cos_d));
+
+    LightTerms terms;
+    // Light scattered from hair to hair reaches a little around the body.
+    float wrap = clamp((facing + 0.2) / 1.2, 0.0, 1.0);
+    terms.diffuse = color * 0.3183 * wrap * mix(1.0, cos_l, 0.5) * light.radiance;
+    terms.specular = ((surface + inside) * (2.0 * material_params.shine * smoothstep(-0.1, 0.5, facing)) +
+                      through * (material_params.glow * smoothstep(-1.0, 0.2, facing))) *
+                     material.occlusion * light.radiance;
+    return terms;
+  }
+
+  // Hair scatters the surroundings more than a smooth surface would.
+  void Ambient(MaterialInputs material, inout AmbientContext ambient) {
+    ambient.radiance *= 0.6 * material_params.shine;
+  }
+}

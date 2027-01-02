@@ -1,0 +1,19 @@
+{
+  "model": "puppy.glb",
+  "parts": [
+    "Puppy"
+  ],
+  "groomMap": "puppy_fur.png",
+  "combMap": "puppy_comb.png",
+  "length": 0.08904,
+  "strands": 90000,
+  "split": 3,
+  "clump": 0.5,
+  "variation": 0.5,
+  "rootShade": 0.5,
+  "tipTint": [
+    1.45,
+    1.4,
+    1.3
+  ]
+}

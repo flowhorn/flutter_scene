@@ -1,0 +1,8 @@
+{
+  "model": "dash.glb",
+  "parts": [
+    "Dash"
+  ],
+  "groomMap": "dash_fur.png",
+  "length": 0.14096
+}

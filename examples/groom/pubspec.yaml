@@ -1,0 +1,27 @@
+name: groom
+description: Hair, fur and grass in an ordinary Flutter app.
+publish_to: none
+
+resolution: workspace
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_scene: ^0.25.0
+  hooks: ^2.0.0
+  scene_groom: ^0.1.0
+  vector_math: ^2.1.4
+
+dev_dependencies:
+  flutter_lints: ^5.0.0
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  assets:
+    - assets/
+    # The grown hair, written by hook/build.dart.
+    - flutter_scene_generated/
