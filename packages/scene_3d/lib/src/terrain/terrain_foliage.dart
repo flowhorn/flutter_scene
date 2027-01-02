@@ -18,6 +18,7 @@ import 'package:scene_3d/src/components/instanced_mesh_component.dart';
 import 'package:scene_3d/src/geometry/geometry.dart';
 import 'package:scene_3d/src/instanced_mesh.dart';
 import 'package:scene_3d/src/material/material.dart';
+import 'package:scene_3d/src/mesh_draw.dart';
 import 'package:scene_3d/src/node.dart';
 import 'package:scene_3d/src/terrain/terrain_control.dart';
 import 'package:scene_3d/src/terrain/terrain_data.dart';
@@ -36,8 +37,13 @@ class TerrainFoliageRecipe {
     this.minScale = 0.8,
     this.maxScale = 1.2,
     this.cullDistance = 64.0,
+    this.cellSize = 32.0,
+    this.tiled = false,
+    this.slopeAlignment = 0.0,
+    this.drawSelector,
     this.seed = 0,
-  });
+  }) : assert(cellSize > 0),
+       assert(slopeAlignment >= 0 && slopeAlignment <= 1);
 
   /// The geometry drawn once per instance.
   final Geometry geometry;
@@ -64,6 +70,27 @@ class TerrainFoliageRecipe {
   /// How far from the camera cells materialize.
   double cullDistance;
 
+  /// World size of the square groups the instances are drawn and culled in.
+  /// Smaller ones follow the view and [drawSelector] more closely, for more
+  /// draws. A group holds at most 1024 instances.
+  double cellSize;
+
+  /// Whether instances sit on a grid, each turned by a random number of
+  /// quarters, instead of at random places. Square geometry with an area of
+  /// `1 / density` then covers the ground without gaps, for a lawn of repeated
+  /// tiles. [cellSize] should be a multiple of the side of a tile.
+  bool tiled;
+
+  /// How far instances lean with the ground, from 0 for upright trees to 1 for
+  /// patches that lie flat on a slope.
+  double slopeAlignment;
+
+  /// Picks the part of the geometry each group draws, for level of detail. It
+  /// gets the bounds of the group in world space, or null while they are
+  /// unknown. See [MeshDrawSelector].
+  MeshDrawSelection Function(MeshDrawContext context, Aabb3? bounds)?
+  drawSelector;
+
   /// Varies placement between recipes sharing a layer.
   int seed;
 }
@@ -86,8 +113,12 @@ class _CellKey {
 }
 
 class _FoliageCell {
-  _FoliageCell(this.node);
+  _FoliageCell(this.node, this.recipe) : size = recipe.cellSize;
   final Node node;
+
+  /// What it grew from. The recipe at its place in the list can change.
+  final TerrainFoliageRecipe recipe;
+  final double size;
 
   /// Whether the ground changed since this grew. It stays up until its
   /// replacement is built, so a stroke does not blink the plants under it.
@@ -140,11 +171,9 @@ class TerrainFoliageManager {
   /// The palette, for the autoshader rule painted ground defers to.
   final TerrainPalette palette;
 
-  /// World size of one scatter cell.
-  double cellSize = 32.0;
-
-  /// Cells built per update, so a fast camera cannot hitch a frame.
-  int maxBuildsPerUpdate = 2;
+  /// Instances placed per update before the rest waits for the next one, so a
+  /// fast camera cannot hitch a frame. Groups of few instances build together.
+  int maxInstancesPerUpdate = 2048;
 
   /// The hard per-cell instance cap, a safety valve against extreme
   /// densities.
@@ -163,6 +192,7 @@ class TerrainFoliageManager {
         continue;
       }
       final recipe = recipes[key.recipe];
+      final cellSize = recipe.cellSize;
       final centerX = (key.x + 0.5) * cellSize;
       final centerZ = (key.z + 0.5) * cellSize;
       final dx = centerX - camera.x;
@@ -170,7 +200,9 @@ class TerrainFoliageManager {
       // Build out to 1.3x the cull distance, discard beyond 1.4x, so a cell
       // on the boundary never thrashes between the two as the camera sways.
       final discardRadius = recipe.cullDistance * 1.4 + cellSize * 0.7071;
-      if (dx * dx + dz * dz > discardRadius * discardRadius) {
+      if (!identical(entry.value.recipe, recipe) ||
+          entry.value.size != cellSize ||
+          dx * dx + dz * dz > discardRadius * discardRadius) {
         discard.add(key);
       }
     }
@@ -179,16 +211,21 @@ class TerrainFoliageManager {
     }
 
     // Grow missing and stale cells inside the guard band.
-    var builds = 0;
+    var placed = 0;
     for (var index = 0; index < recipes.length; index++) {
       final recipe = recipes[index];
+      final cellSize = recipe.cellSize;
       final buildRadius = recipe.cullDistance * 1.3;
       final minX = ((camera.x - buildRadius) / cellSize).floor();
       final maxX = ((camera.x + buildRadius) / cellSize).floor();
       final minZ = ((camera.z - buildRadius) / cellSize).floor();
       final maxZ = ((camera.z + buildRadius) / cellSize).floor();
-      for (var cz = minZ; cz <= maxZ && builds < maxBuildsPerUpdate; cz++) {
-        for (var cx = minX; cx <= maxX && builds < maxBuildsPerUpdate; cx++) {
+      for (var cz = minZ; cz <= maxZ && placed < maxInstancesPerUpdate; cz++) {
+        for (
+          var cx = minX;
+          cx <= maxX && placed < maxInstancesPerUpdate;
+          cx++
+        ) {
           final key = _CellKey(index, cx, cz);
           final cell = _cells[key];
           if (cell != null && !cell.stale) continue;
@@ -197,8 +234,8 @@ class TerrainFoliageManager {
           final dx = centerX - camera.x;
           final dz = centerZ - camera.z;
           if (dx * dx + dz * dz > buildRadius * buildRadius) continue;
-          _buildCell(key, recipe);
-          builds++;
+          // An empty group costs a little too.
+          placed += math.max(_buildCell(key, recipe), 16);
         }
       }
     }
@@ -215,6 +252,7 @@ class TerrainFoliageManager {
     final minZ = originZ + (rect.minZ - 1) * spacing;
     final maxZ = originZ + (rect.maxZ + 1) * spacing;
     _cells.forEach((key, cell) {
+      final cellSize = cell.size;
       if (key.x * cellSize < maxX &&
           (key.x + 1) * cellSize > minX &&
           key.z * cellSize < maxZ &&
@@ -236,12 +274,18 @@ class TerrainFoliageManager {
     if (cell != null) parent.remove(cell.node);
   }
 
-  void _buildCell(_CellKey key, TerrainFoliageRecipe recipe) {
+  /// Grows one group and returns how many places it tried.
+  int _buildCell(_CellKey key, TerrainFoliageRecipe recipe) {
     final random = _CellRandom(_hashCell(key.x, key.z, recipe.seed));
-    final attempts = (recipe.density * cellSize * cellSize).round().clamp(
-      0,
-      maxInstancesPerCell,
+    final cellSize = recipe.cellSize;
+    final wanted = recipe.density * cellSize * cellSize;
+    final side = math.min(
+      math.sqrt(wanted).round(),
+      math.sqrt(maxInstancesPerCell).floor(),
     );
+    final attempts = recipe.tiled
+        ? side * side
+        : wanted.round().clamp(0, maxInstancesPerCell);
     final mesh = InstancedMesh(
       geometry: recipe.geometry,
       material: recipe.material,
@@ -250,10 +294,19 @@ class TerrainFoliageManager {
     final spacing = data.sampleSpacing;
     var placed = 0;
     for (var i = 0; i < attempts; i++) {
-      final x = (key.x + random.nextDouble()) * cellSize;
-      final z = (key.z + random.nextDouble()) * cellSize;
+      final u = random.nextDouble(), v = random.nextDouble();
       final keep = random.nextDouble();
-      final yaw = random.nextDouble() * 2 * math.pi;
+      final turn = random.nextDouble();
+      final double x, z, yaw;
+      if (recipe.tiled) {
+        x = (key.x + (i % side + 0.5) / side) * cellSize;
+        z = (key.z + (i ~/ side + 0.5) / side) * cellSize;
+        yaw = (turn * 4).floor() * math.pi / 2;
+      } else {
+        x = (key.x + u) * cellSize;
+        z = (key.z + v) * cellSize;
+        yaw = turn * 2 * math.pi;
+      }
       final scale =
           recipe.minScale +
           random.nextDouble() * (recipe.maxScale - recipe.minScale);
@@ -270,18 +323,42 @@ class TerrainFoliageManager {
       mesh.addInstance(
         Matrix4.compose(
           Vector3(x, height, z),
-          Quaternion.axisAngle(Vector3(0, 1, 0), yaw),
+          _lean(normal, recipe.slopeAlignment) *
+              Quaternion.axisAngle(Vector3(0, 1, 0), yaw),
           Vector3.all(scale),
         ),
       );
       placed++;
+    }
+    final selector = recipe.drawSelector;
+    if (selector != null && placed > 0) {
+      mesh.drawSelector = (context) =>
+          selector(context, _worldBounds(mesh, parent));
     }
     final node = Node(name: 'foliage_${key.recipe}_${key.x}_${key.z}')
       ..isGenerated = true;
     if (placed > 0) node.addComponent(InstancedMeshComponent(mesh));
     _dropCell(key);
     parent.add(node);
-    _cells[key] = _FoliageCell(node);
+    _cells[key] = _FoliageCell(node, recipe);
+    return attempts;
+  }
+
+  /// Turns up towards [normal], by [amount] of the way.
+  static Quaternion _lean(Vector3 normal, double amount) {
+    if (amount == 0) return Quaternion.identity();
+    final angle = math.acos(normal.y.clamp(-1.0, 1.0));
+    // Level ground has no direction to lean in.
+    if (angle < 1e-4) return Quaternion.identity();
+    final axis = Vector3(normal.z, 0, -normal.x)..normalize();
+    return Quaternion.axisAngle(axis, angle * amount);
+  }
+
+  static Aabb3? _worldBounds(InstancedMesh mesh, Node parent) {
+    final bounds = mesh.aggregateBounds;
+    return bounds == null
+        ? null
+        : (Aabb3.copy(bounds)..transform(parent.globalTransform));
   }
 
   /// The weight of [layer] at a control texel, honoring the autoshader the

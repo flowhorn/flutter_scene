@@ -180,7 +180,8 @@ class TerrainComponent extends Component {
       runtime.solid?.syncTextures();
       runtime.cutout?.syncTextures();
     }
-    if (foliage.isNotEmpty && lod.hasCamera) {
+    // Also without recipes, so the plants of a removed one go away.
+    if ((foliage.isNotEmpty || _foliageManager != null) && lod.hasCamera) {
       final manager = _foliageManager ??= TerrainFoliageManager(
         data,
         node,
