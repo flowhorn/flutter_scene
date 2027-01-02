@@ -1,4 +1,4 @@
-// A `.fmat` vertex hook on a static node renders motion vectors. The
+// A `.fmat` vertex hook on a static node or a skinned mesh renders motion vectors. The
 // generated velocity variant evaluates Vertex() at the current and previous
 // frame's parameters, so animating a material parameter moves the object in
 // the velocity buffer without moving the node. The node is drawn there only
@@ -237,11 +237,11 @@ void main() async {
   (Scene, Node, _VelocityProbe) sceneWith(
     Material material, {
     double width = 0.8,
+    Geometry Function(Geometry box)? geometry,
   }) {
     final scene = Scene();
-    final node = Node(
-      mesh: Mesh(CuboidGeometry(Vector3(width, 0.8, 0.1)), material),
-    );
+    final box = CuboidGeometry(Vector3(width, 0.8, 0.1));
+    final node = Node(mesh: Mesh(geometry?.call(box) ?? box, material));
     scene.add(node);
     final probe = _VelocityProbe();
     scene.addRenderPass(probe);
@@ -316,6 +316,69 @@ void main() async {
     await _renderVelocity(scene, cameraAt(0.5), probe);
     expect(_velocityDraws(scene), 0);
   }, skip: skip);
+
+  // [box] with every vertex on the first joint.
+  Geometry skinned(Geometry box) {
+    final data = box.extractMeshData();
+    const stride = 26;
+    final vertices = Float32List(data.vertexCount * stride);
+    for (var v = 0; v < data.vertexCount; v++) {
+      vertices
+        ..setRange(v * stride, v * stride + 3, data.positions, v * 3)
+        ..setRange(v * stride + 3, v * stride + 6, data.normals!, v * 3)
+        ..fillRange(v * stride + 10, v * stride + 14, 1)
+        ..[v * stride + 22] = 1;
+    }
+    return SkinnedGeometry()..uploadVertexData(
+      vertices,
+      data.vertexCount,
+      Uint16List.fromList(data.indices!),
+    );
+  }
+
+  test('a hook on a skinned mesh adds to the motion of its joints', () async {
+    final material = await load(_source);
+    final (scene, node, probe) = sceneWith(material, geometry: skinned);
+    final joint = Node();
+    scene.add(joint);
+    // The joints place the mesh, so its node has no part in the motion.
+    node
+      ..localTransform = Matrix4.translationValues(5, 0, 0)
+      ..skin = (Skin()
+        ..joints.add(joint)
+        ..inverseBindMatrices.add(Matrix4.identity()));
+    final camera = cameraAt(0);
+    var shift = 0.0, step = 0.0;
+    Future<int> moveBy({double hook = 0, double bone = 0}) async {
+      material.parameters.setFloat('shift', shift += hook);
+      joint.localTransform = Matrix4.translationValues(step += bone, 0, 0);
+      scene.update(0);
+      return _renderVelocity(scene, camera, probe);
+    }
+
+    await moveBy();
+    expect(await moveBy(), lessThan(3));
+    final byHook = await moveBy(hook: 0.1);
+    expect(byHook, greaterThan(3));
+    final byBone = await moveBy(bone: 0.1);
+    expect(byBone, closeTo(byHook, 1));
+    expect(await moveBy(hook: 0.1, bone: 0.1), closeTo(2 * byHook, 2));
+    // The hook undoes what the joint does.
+    expect(await moveBy(hook: -0.1, bone: 0.1), lessThan(3));
+  }, skip: skip);
+
+  test(
+    'a skinned mesh without a skeleton keeps the motion of its node',
+    () async {
+      final material = await load(_source);
+      final (scene, node, probe) = sceneWith(material, geometry: skinned);
+      final camera = cameraAt(0);
+      await _renderVelocity(scene, camera, probe);
+      node.localTransform = Matrix4.translationValues(0.2, 0, 0);
+      expect(await _renderVelocity(scene, camera, probe), greaterThan(3));
+    },
+    skip: skip,
+  );
 
   test('a hook with custom vertex and instance inputs writes motion', () async {
     final material = await load(_wideSource);

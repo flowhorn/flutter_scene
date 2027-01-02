@@ -1142,7 +1142,7 @@ abstract class Material {
   /// motion vectors already cover [geometry].
   ///
   /// A `.fmat` material with a displacing `vertex { }` hook returns its
-  /// generated velocity variant for unskinned geometry.
+  /// generated velocity variant for unskinned or skinned geometry.
   @internal
   gpu.Shader? velocityVertexShaderForGeometry(Geometry geometry) => null;
 

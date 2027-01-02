@@ -848,9 +848,14 @@ class FmatMaterial extends Material implements HotReloadableFmat {
   @internal
   gpu.Shader? velocityVertexShaderForGeometry(Geometry geometry) {
     if (!_vertexDisplacesPosition) return null;
-    if (geometry.materialVertexVariant != 'unskinned') return null;
-    if (!geometry.bindsModelTransformInstance) return null;
-    return _vertexShaders?['velocity'];
+    switch (geometry.materialVertexVariant) {
+      case 'skinned':
+        return _vertexShaders?['skinned_velocity'];
+      case 'unskinned' when geometry.bindsModelTransformInstance:
+        return _vertexShaders?['velocity'];
+      default:
+        return null;
+    }
   }
 
   // The parameters the velocity variant carries, from the sidecar.

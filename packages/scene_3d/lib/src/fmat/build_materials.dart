@@ -748,7 +748,7 @@ Future<void> _buildMaterials({
           'type': 'vertex',
           'file': vertFileName,
         };
-        if (vertexEntry == velocityVertexEntryName(compiled.sidecar)) {
+        if (velocityVertexEntryNames(compiled.sidecar).contains(vertexEntry)) {
           velocityVertexOwners[vertexEntry] = entryName;
         }
       });
@@ -798,10 +798,11 @@ Future<void> _buildMaterials({
           manifest.remove(entry);
           sidecars[material] = withoutVelocityVertex(
             (sidecars[material]! as Map).cast<String, Object?>(),
+            {entry},
           );
           stderr.writeln(
-            'flutter_scene: material "$material" ships without its velocity '
-            'vertex variant, so its motion vectors follow its node and not '
+            'flutter_scene: material "$material" ships without '
+            '$entry, so its motion vectors follow its node and not '
             'its vertex stage. The variant failed to build:\n$error',
           );
         }

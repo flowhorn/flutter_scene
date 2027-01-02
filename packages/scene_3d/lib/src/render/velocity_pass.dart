@@ -93,11 +93,12 @@ final VertexLayoutDescriptor _kSkinnedVelocityLayout = VertexLayoutDescriptor(
 /// linear depth. A static node is drawn too on a frame its `.fmat` material's
 /// `vertex { }` hook moved its vertices, by a parameter the hook reads or by
 /// the camera position.
-// TODO(vertex-stage-velocity): three cases still report only the node's
-// motion. An instanced mesh needs the hook run per instance with each
-// instance's previous transform. A skinned mesh with a hook needs a skinned
-// velocity variant. A hook driven by a vertex attribute or a vertex texture
-// needs last frame's copy of it bound beside this frame's.
+// TODO(vertex-stage-velocity): three cases still report only the motion of
+// the node, skeleton and morph targets. An instanced mesh needs the hook run
+// per instance with each instance's previous transform. A skinned mesh with
+// morph targets needs a morphed velocity variant. A hook driven by a vertex
+// attribute or a vertex texture needs last frame's copy of it bound beside
+// this frame's.
 class VelocityPass extends RenderGraphPass {
   VelocityPass({
     Camera? camera,
@@ -226,6 +227,34 @@ class VelocityPass extends RenderGraphPass {
     context.blackboard.set(kVelocityBlackboardKey, texture);
   }
 
+  // The velocity variant of an item drawn without a skeleton. A skinned
+  // geometry only has one for posed vertices.
+  static gpu.Shader? _unskinnedMaterialVertex(RenderItem item) =>
+      item.geometry is SkinnedGeometry
+      ? null
+      : item.material.velocityVertexShaderForGeometry(item.geometry);
+
+  void _bindMaterialInfo(
+    RenderGraphContext context,
+    gpu.RenderPass renderPass,
+    RenderItem item,
+    gpu.Shader materialVertex,
+  ) {
+    _materialInfo.setRange(
+      0,
+      16,
+      (item.isMoving ? item.previousWorldTransform : item.worldTransform)
+          .storage,
+    );
+    _materialInfo[16] = _previousCameraPosition.x;
+    _materialInfo[17] = _previousCameraPosition.y;
+    _materialInfo[18] = _previousCameraPosition.z;
+    renderPass.bindUniform(
+      materialVertex.cachedUniformSlot('VelocityMaterialInfo'),
+      context.transientsBuffer.emplace(ByteData.sublistView(_materialInfo)),
+    );
+  }
+
   // Draws one unskinned item through its material's velocity variant, which
   // runs the `.fmat` vertex hook at this frame and at the last one. It takes
   // the color variant's vertex layout. Returns the pipeline left bound.
@@ -268,19 +297,7 @@ class VelocityPass extends RenderGraphPass {
         sampler: _nearestClamp,
       );
     }
-    _materialInfo.setRange(
-      0,
-      16,
-      (item.isMoving ? item.previousWorldTransform : item.worldTransform)
-          .storage,
-    );
-    _materialInfo[16] = _previousCameraPosition.x;
-    _materialInfo[17] = _previousCameraPosition.y;
-    _materialInfo[18] = _previousCameraPosition.z;
-    renderPass.bindUniform(
-      materialVertex.cachedUniformSlot('VelocityMaterialInfo'),
-      context.transientsBuffer.emplace(ByteData.sublistView(_materialInfo)),
-    );
+    _bindMaterialInfo(context, renderPass, item, materialVertex);
     renderPass.setPrimitiveType(geometry.primitiveType);
 
     geometry.bindGeometryBuffers(renderPass);
@@ -460,13 +477,26 @@ class VelocityPass extends RenderGraphPass {
       final isMorphed = _drawsMorphTargets(item);
 
       if (isSkinned) {
-        final vertexShader = isMorphed
-            ? _morphedSkinnedVertexShader
-            : _skinnedVertexShader;
+        final geometry = item.geometry as SkinnedGeometry;
+        final material = item.material;
+        // Runs the `.fmat` vertex hook on the posed vertices of both frames.
+        final materialVertex = isMorphed
+            ? null
+            : material.velocityVertexShaderForGeometry(geometry);
+        final attributes = material.vertexAttributesFor(materialVertex);
+        geometry.useVertexAttributes(attributes);
+        final vertexShader =
+            materialVertex ??
+            (isMorphed ? _morphedSkinnedVertexShader : _skinnedVertexShader);
         final pipeline = resolvePipeline(
           vertexShader,
           _fragmentShader,
-          vertexLayout: _kSkinnedVelocityLayout,
+          vertexLayout: materialVertex == null
+              ? _kSkinnedVelocityLayout
+              : geometry.instancedVertexLayoutFor(
+                  material.instanceAttributes,
+                  attributes,
+                ),
         );
         if (!identical(boundPipeline, pipeline)) {
           renderPass.clearBindings();
@@ -492,11 +522,7 @@ class VelocityPass extends RenderGraphPass {
             ByteData.sublistView(skinnedModelInfo),
           ),
         );
-        final geometry = item.geometry as SkinnedGeometry;
-        // The velocity shaders read no custom attributes.
-        geometry
-          ..useVertexAttributes(VertexAttributeSchema.none)
-          ..bindGeometryBuffers(renderPass);
+        geometry.bindGeometryBuffers(renderPass);
         final skin = item.skin;
         if (jointPaletteCapacity(vertexShader) > 0 && skin != null) {
           geometry.bindVelocityPalettes(
@@ -527,19 +553,28 @@ class VelocityPass extends RenderGraphPass {
             item,
           );
         }
+        if (materialVertex != null) {
+          _bindMaterialInfo(context, renderPass, item, materialVertex);
+          material.bindVelocityVertexStage(
+            renderPass,
+            materialVertex,
+            context.transientsBuffer,
+            frameSerial: _frameSerial,
+          );
+        }
         renderPass.setWindingOrder(
           item.windingFlipped
               ? gpu.WindingOrder.clockwise
               : gpu.WindingOrder.counterClockwise,
         );
-        geometry.draw(renderPass);
+        geometry
+          ..draw(renderPass)
+          ..useVertexAttributes(VertexAttributeSchema.none);
         index++;
         continue;
       }
 
-      final materialVertex = item.material.velocityVertexShaderForGeometry(
-        item.geometry,
-      );
+      final materialVertex = _unskinnedMaterialVertex(item);
       if (materialVertex != null) {
         boundPipeline = _drawMaterialVelocity(
           context,
@@ -574,8 +609,7 @@ class VelocityPass extends RenderGraphPass {
             _drawsMorphTargets(next) ||
             next.windingFlipped != flipped ||
             next.material.renderCullMode != cullMode ||
-            next.material.velocityVertexShaderForGeometry(next.geometry) !=
-                null) {
+            _unskinnedMaterialVertex(next) != null) {
           break;
         }
         end++;
