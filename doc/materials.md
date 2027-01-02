@@ -557,15 +557,15 @@ The `material_params.*` values are available in `Vertex()` just as in
 `Surface()`, so one parameter drives both stages.
 
 **Motion vectors.** When a view renders velocity (TAA with `objectMotion`, or a
-custom pass declaring `RenderInput.velocity`), an unskinned mesh's hook runs at
-this frame's and the last frame's material parameters, model transform, and
+custom pass declaring `RenderInput.velocity`), a mesh's hook runs at this
+frame's and the last frame's material parameters, model transform or joints, and
 camera position, so a displacement animated through a parameter writes motion
 vectors even from a node that stands still. A still node costs that extra draw
 only on a frame where a parameter the hook reads changed, or where the camera
 moved and the hook reads `camera_position`. Vertex attributes, per-instance
 attributes, and vertex-stage textures read this frame's values for both, so
 animate displacement through a parameter. Instanced meshes report their node's
-motion only, and skinned meshes their bones'.
+motion only, and skinned meshes with morph targets their bones' and targets'.
 
 ```glsl
 // A world curve: bend geometry down with distance from the camera.

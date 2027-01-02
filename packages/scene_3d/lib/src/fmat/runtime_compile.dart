@@ -242,8 +242,8 @@ final class FmatRuntimeCompiler {
     var withoutDepthPasses = false;
     // The velocity vertex variant is dropped the same way, leaving the
     // engine's motion vectors.
-    var velocityEntry = velocityVertexEntryName(compiled.sidecar);
-    var withoutVelocity = false;
+    final velocityEntries = velocityVertexEntryNames(compiled.sidecar);
+    final failedVelocity = <String>{};
     while (true) {
       final args = shaderBundleImpellercArguments(
         outputBundleFilePath: bundleFile.uri,
@@ -266,7 +266,7 @@ final class FmatRuntimeCompiler {
                   key: File(file).readAsStringSync(),
             });
         problems.removeWhere((entry, _) {
-          if (entry == velocityEntry) return false;
+          if (velocityEntries.contains(entry)) return false;
           return withoutDepthPasses || !depthSurfaceOwners.containsKey(entry);
         });
         if (problems.isEmpty) break;
@@ -274,19 +274,20 @@ final class FmatRuntimeCompiler {
       }
       final blamed = entriesFailingOnlyIn(log, {
         if (!withoutDepthPasses) ...depthSurfaceOwners.keys,
-        if (velocityEntry != null) velocityEntry,
+        ...velocityEntries,
       }, manifest.keys.toSet());
       if (blamed == null) {
         throw FmatCompileException('impellerc failed for "$entryName":\n$log');
       }
-      if (velocityEntry != null && blamed.contains(velocityEntry)) {
-        manifest.remove(velocityEntry);
-        velocityEntry = null;
-        withoutVelocity = true;
+      final failing = blamed.intersection(velocityEntries);
+      if (failing.isNotEmpty) {
+        failing.forEach(manifest.remove);
+        velocityEntries.removeAll(failing);
+        failedVelocity.addAll(failing);
         stderr.writeln(
-          'flutter_scene: material "$entryName" draws without its velocity '
-          'vertex variant, so its motion vectors follow its node and not its '
-          'vertex stage. The variant failed to build:\n$log',
+          'flutter_scene: material "$entryName" draws without '
+          '${failing.join(' and ')}, so its motion vectors follow its node and '
+          'not its vertex stage. The variant failed to build:\n$log',
         );
       }
       if (!blamed.any(depthSurfaceOwners.containsKey)) continue;
@@ -320,7 +321,9 @@ final class FmatRuntimeCompiler {
     // entry name (vertex variants are referenced through its `vertex` map).
     var entrySidecar = compiled.sidecar;
     if (withoutDepthPasses) entrySidecar = withoutDepthSurfaces(entrySidecar);
-    if (withoutVelocity) entrySidecar = withoutVelocityVertex(entrySidecar);
+    if (failedVelocity.isNotEmpty) {
+      entrySidecar = withoutVelocityVertex(entrySidecar, failedVelocity);
+    }
     final sidecar = <String, Object?>{entryName: entrySidecar};
 
     File(

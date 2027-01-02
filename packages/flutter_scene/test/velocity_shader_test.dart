@@ -38,9 +38,18 @@ void main() {
       for (final line in File(path).readAsLinesSync())
         if (line.startsWith('in ')) line,
     ];
-    expect(
-      inputs('shaders/flutter_scene_velocity_fmat_body.glsl'),
-      inputs('shaders/flutter_scene_unskinned_body.glsl'),
-    );
+    final velocity = inputs('shaders/flutter_scene_velocity_fmat_body.glsl');
+    final skinned = inputs('shaders/flutter_scene_skinned_body.glsl');
+    final unskinned = inputs('shaders/flutter_scene_unskinned_body.glsl');
+    final onlySkinned = {...skinned}.difference({...unskinned});
+    final onlyUnskinned = {...unskinned}.difference({...skinned});
+    expect([
+      for (final input in velocity)
+        if (!onlySkinned.contains(input)) input,
+    ], unskinned);
+    expect([
+      for (final input in velocity)
+        if (!onlyUnskinned.contains(input)) input,
+    ], skinned);
   });
 }

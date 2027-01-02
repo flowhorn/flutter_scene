@@ -1,6 +1,8 @@
 // What a build does when a material's own depth passes or velocity vertex
 // variant fail to compile.
 
+import 'package:scene_3d/src/fmat/fmat_emitter.dart';
+
 /// The entries [error] blames when each is in [droppable], or null when it
 /// names any other entry or none.
 Set<String>? entriesFailingOnlyIn(
@@ -50,23 +52,34 @@ Map<String, Object?> withoutDepthSurfaces(Map<String, Object?> sidecar) {
   return copy;
 }
 
-/// The bundle entry of [sidecar]'s velocity vertex variant, or null when it
-/// has none.
-String? velocityVertexEntryName(Map<String, Object?> sidecar) =>
-    switch (sidecar['vertex']) {
-      {'velocity': final String entry} => entry,
-      _ => null,
-    };
+/// The bundle entries of [sidecar]'s velocity vertex variants, for plain and
+/// for skinned meshes.
+Set<String> velocityVertexEntryNames(Map<String, Object?> sidecar) => {
+  if (sidecar['vertex'] case final Map vertex)
+    for (final variant in kVelocityVertexVariants)
+      if (vertex[variant] case final String entry) entry,
+};
 
-/// [sidecar] without its velocity vertex variant, so the runtime keeps the
-/// engine's motion vectors for the material, which follow its node and not
-/// what its vertex stage adds.
-Map<String, Object?> withoutVelocityVertex(Map<String, Object?> sidecar) {
-  final copy = Map<String, Object?>.of(sidecar)
-    ..remove('velocity_parameters')
-    ..remove('vertex_reads_camera_position');
+/// [sidecar] without the velocity vertex variants in [entries], so the
+/// runtime keeps the engine's motion vectors for those meshes, which follow
+/// the node and the skeleton and not what the vertex stage adds.
+Map<String, Object?> withoutVelocityVertex(
+  Map<String, Object?> sidecar,
+  Set<String> entries,
+) {
+  final copy = Map<String, Object?>.of(sidecar);
   if (copy['vertex'] case final Map vertex) {
-    copy['vertex'] = Map<String, Object?>.of(vertex.cast())..remove('velocity');
+    copy['vertex'] = Map<String, Object?>.of(vertex.cast())
+      ..removeWhere(
+        (variant, entry) =>
+            kVelocityVertexVariants.contains(variant) &&
+            entries.contains(entry),
+      );
+  }
+  if (velocityVertexEntryNames(copy).isEmpty) {
+    copy
+      ..remove('velocity_parameters')
+      ..remove('vertex_reads_camera_position');
   }
   return copy;
 }

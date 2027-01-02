@@ -83,20 +83,27 @@ void main() {
     );
   });
 
-  test('drops only the velocity variant from a sidecar', () {
+  test('drops only the failing velocity variants from a sidecar', () {
     final sidecar = {
       'shading_model': 'lit',
-      'vertex': {'unskinned': 'OtherUnskinnedVertex', 'velocity': 'OtherV'},
+      'vertex': {
+        'unskinned': 'OtherUnskinnedVertex',
+        'velocity': 'OtherV',
+        'skinned_velocity': 'OtherS',
+      },
       'velocity_parameters': ['sway'],
       'vertex_reads_camera_position': true,
     };
-    expect(velocityVertexEntryName(sidecar), 'OtherV');
-    final without = withoutVelocityVertex(sidecar);
+    expect(velocityVertexEntryNames(sidecar), {'OtherV', 'OtherS'});
+    final plain = withoutVelocityVertex(sidecar, {'OtherS'});
+    expect(velocityVertexEntryNames(plain), {'OtherV'});
+    expect(plain['velocity_parameters'], ['sway']);
+    final without = withoutVelocityVertex(sidecar, {'OtherV', 'OtherS'});
     expect(without, {
       'shading_model': 'lit',
       'vertex': {'unskinned': 'OtherUnskinnedVertex'},
     });
-    expect(velocityVertexEntryName(without), isNull);
+    expect(velocityVertexEntryNames(without), isEmpty);
     expect(sidecar['vertex'], contains('velocity'));
   });
 

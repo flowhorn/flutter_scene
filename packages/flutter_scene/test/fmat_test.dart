@@ -1344,6 +1344,7 @@ fragment { void Surface(inout MaterialInputs material) {} }
         'CurvedSkinnedVertex',
         'CurvedUnskinnedDepthVertex',
         'CurvedVelocityVertex',
+        'CurvedSkinnedVelocityVertex',
       });
       // Each variant suppresses the no-op hook, declares the shared param
       // block, splices the author's Vertex(), and includes its mesh-type body.
@@ -1366,7 +1367,17 @@ fragment { void Surface(inout MaterialInputs material) {} }
       );
       expect(
         variants['CurvedVelocityVertex']!,
-        contains('#include <flutter_scene_velocity_fmat_body.glsl>'),
+        allOf(
+          contains('#include <flutter_scene_velocity_fmat_body.glsl>'),
+          isNot(contains('FLUTTER_SCENE_SKINNED_VELOCITY')),
+        ),
+      );
+      expect(
+        variants['CurvedSkinnedVelocityVertex']!,
+        allOf(
+          contains('#include <flutter_scene_velocity_fmat_body.glsl>'),
+          contains('#define FLUTTER_SCENE_SKINNED_VELOCITY'),
+        ),
       );
     });
 
@@ -1387,6 +1398,7 @@ fragment { void Surface(inout MaterialInputs material) {} }
         'skinned': 'CurvedSkinnedVertex',
         'depth': 'CurvedUnskinnedDepthVertex',
         'velocity': 'CurvedVelocityVertex',
+        'skinned_velocity': 'CurvedSkinnedVelocityVertex',
       });
     });
 

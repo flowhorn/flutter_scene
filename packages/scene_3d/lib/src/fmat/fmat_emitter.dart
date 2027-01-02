@@ -52,13 +52,15 @@ const int kFrameworkVaryingSchemaVersion = 2;
 /// draw uses: `unskinned` for static meshes, `skinned` for skinned meshes,
 /// `depth` for the position-only shadow-map / depth-prepass pass, and
 /// `velocity` for the motion-vector pass (evaluating the hook at both the
-/// current and previous frame's parameters and transform). A hook that does
-/// not displace gets no `velocity` variant.
+/// current and previous frame's parameters and transform), with
+/// `skinned_velocity` its counterpart for skinned meshes. A hook that does not
+/// displace gets neither.
 const Map<String, String> kVertexVariants = <String, String>{
   'unskinned': 'flutter_scene_unskinned_body.glsl',
   'skinned': 'flutter_scene_skinned_body.glsl',
   'depth': 'flutter_scene_unskinned_depth_body.glsl',
   'velocity': 'flutter_scene_velocity_fmat_body.glsl',
+  'skinned_velocity': 'flutter_scene_velocity_fmat_body.glsl',
 };
 
 const Map<String, String> _vertexVariantEntrySuffix = <String, String>{
@@ -66,7 +68,11 @@ const Map<String, String> _vertexVariantEntrySuffix = <String, String>{
   'skinned': 'SkinnedVertex',
   'depth': 'UnskinnedDepthVertex',
   'velocity': 'VelocityVertex',
+  'skinned_velocity': 'SkinnedVelocityVertex',
 };
+
+/// The [kVertexVariants] the motion-vector pass draws with.
+const Set<String> kVelocityVertexVariants = {'velocity', 'skinned_velocity'};
 
 /// The shader-bundle entry name for [material]'s [variant] vertex shader (one
 /// of the keys in [kVertexVariants]).
@@ -1294,17 +1300,18 @@ Map<String, String> emitVertexGlsl(FmatDocument material) {
   if (!material.hasVertexStage) return const <String, String>{};
   final result = <String, String>{};
   kVertexVariants.forEach((variant, bodyInclude) {
-    if (variant == 'velocity' && !materialVertexDisplacesPosition(material)) {
-      return;
-    }
+    final isVelocity = kVelocityVertexVariants.contains(variant);
+    if (isVelocity && !materialVertexDisplacesPosition(material)) return;
     result[vertexVariantEntryName(material, variant)] = _emitVertexVariant(
       material,
       bodyInclude,
       isDepth: variant == 'depth',
-      isVelocity: variant == 'velocity',
-      jointPaletteCapacity: variant == 'skinned'
-          ? skinnedVariantJointPaletteCapacity(material)
-          : null,
+      isVelocity: isVelocity,
+      jointPaletteCapacity: switch (variant) {
+        'skinned' => skinnedVariantJointPaletteCapacity(material),
+        'skinned_velocity' => skinnedVelocityJointPaletteCapacity(material),
+        _ => null,
+      },
       // The unskinned color and velocity variants fetch the instance-rate
       // slot the custom attributes ride in. The skinned variant takes its
       // transform from FrameInfo and the depth variant binds a
@@ -1411,9 +1418,12 @@ const int _kSkinnedBodyUniformBytes = 176 + 512 + 16;
 
 /// The std140 declared size of [material]'s `MaterialParams` block, as
 /// impellerc counts it against the stage's uniform budget.
-int materialParamsDeclaredSize(FmatDocument material) {
+int materialParamsDeclaredSize(FmatDocument material) =>
+    _declaredSize(material.uniformParameters);
+
+int _declaredSize(Iterable<FmatParameter> parameters) {
   var offset = 0;
-  for (final p in material.uniformParameters) {
+  for (final p in parameters) {
     final (align, size) = switch (p.type) {
       FmatType.float_ || FmatType.int_ => (4, 4),
       FmatType.vec2 => (8, 8),
@@ -1445,6 +1455,23 @@ int skinnedVariantJointPaletteCapacity(FmatDocument material) {
   if (capacity > kDefaultJointPaletteCapacity) {
     return kDefaultJointPaletteCapacity;
   }
+  return capacity < 12 ? 12 : capacity;
+}
+
+// The declared sizes of the skinned velocity variant's own blocks besides the
+// palettes: VelocityFrameInfo, VelocityMaterialInfo, VelocitySkinnedModelInfo,
+// JointRemap, and the vertex keep-alive.
+const int _kSkinnedVelocityUniformBytes = 176 + 80 + 16 + 512 + 16;
+
+/// [skinnedVariantJointPaletteCapacity] for the skinned velocity variant,
+/// which holds two palettes and the parameters of two frames.
+int skinnedVelocityJointPaletteCapacity(FmatDocument material) {
+  final parameters = velocityUniformParameters(material);
+  final free =
+      _kMaxStageUniformBytes -
+      _kSkinnedVelocityUniformBytes -
+      _declaredSize([...parameters, ...parameters]);
+  final capacity = free ~/ 96;
   return capacity < 12 ? 12 : capacity;
 }
 
@@ -1570,6 +1597,9 @@ String _emitVertexVariant(
   // they occupy the fragment shader's leading interpolant slots.
   if (isVelocity) {
     sb.writeln('#define FLUTTER_SCENE_VELOCITY_VERTEX');
+    if (jointPaletteCapacity != null) {
+      sb.writeln('#define FLUTTER_SCENE_SKINNED_VELOCITY');
+    }
   }
   sb.writeln('#define HAS_MATERIAL_VERTEX');
   sb.writeln('#include <material_vertex.glsl>');
@@ -2159,7 +2189,7 @@ Map<String, Object?> buildSidecar(FmatDocument material) {
     if (material.hasVertexStage)
       'vertex': <String, Object?>{
         for (final variant in kVertexVariants.keys)
-          if (variant != 'velocity' ||
+          if (!kVelocityVertexVariants.contains(variant) ||
               materialVertexDisplacesPosition(material))
             variant: vertexVariantEntryName(material, variant),
       },
