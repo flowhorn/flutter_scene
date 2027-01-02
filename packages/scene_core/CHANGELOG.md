@@ -1,5 +1,6 @@
 ## Unreleased
 
+* `loadPackageAsset` loads an asset another package's build step made.
 * The WebGL2 and WebGPU backends check GPU calls with one set of rules, so a bad texture, buffer, render target, binding or draw fails alike on both with a message naming the call.
 
 ## 0.25.4

@@ -4,6 +4,10 @@ library;
 export 'src/generated_assets/build_engine_assets.dart'
     if (dart.library.js_interop) 'src/generated_assets/build_engine_assets_unsupported.dart'
     show buildEngineAssets;
+export 'src/generated_assets/build_package_assets.dart'
+    if (dart.library.js_interop) 'src/generated_assets/build_package_assets_unsupported.dart'
+    show buildPackageAssets;
+export 'src/generated_assets/package_asset_source.dart' show PackageAssetSource;
 export 'src/importer/build_hooks.dart'
     if (dart.library.js_interop) 'src/importer/build_hooks_unsupported.dart'
     show SceneAssetMode, buildScenes;

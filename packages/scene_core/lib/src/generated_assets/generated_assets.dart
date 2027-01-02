@@ -35,6 +35,9 @@ const String debugViewsEntrySuffix = 'DebugViews';
 /// An output a build splits keeps the part every app loads under its own id.
 String generatedChunkId(String id, String chunk) => '$id#$chunk';
 
+/// The id a package's asset of [kind] built from [source] is recorded under.
+String packageAssetId(String kind, String source) => '$kind:$source';
+
 /// The one `flutter.assets` entry an app needs to ship the generated tree.
 ///
 /// Flutter's directory entries are not recursive, so the tree is flat and one
@@ -157,7 +160,11 @@ enum GeneratedAssetFamily {
   wgsl('wgsl'),
 
   /// The index of the shader variants a link hook built for one app.
-  shaderVariants('shadervariants');
+  shaderVariants('shadervariants'),
+
+  /// What the build step of another package makes. The id starts with the kind,
+  /// see [packageAssetId].
+  package('package');
 
   const GeneratedAssetFamily(this.prefix);
 

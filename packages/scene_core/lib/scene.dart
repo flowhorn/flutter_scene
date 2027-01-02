@@ -12,6 +12,7 @@ export 'src/base/listenable.dart'
         SceneNotifier,
         SceneValueListenable,
         SceneValueNotifier;
+export 'src/generated_assets/package_asset.dart' show loadPackageAsset;
 export 'src/gpu/indirect_buffer.dart'
     show DispatchIndirectArgs, IndirectDrawBuffer;
 export 'src/gpu/readback_ring.dart'

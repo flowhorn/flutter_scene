@@ -1,7 +1,8 @@
 /// The part of `export.dart` this package provides.
 library;
 
-export 'src/exporter/document_geometry.dart' show SceneExportException;
+export 'src/exporter/document_geometry.dart'
+    show DocumentGeometry, SceneExportException, readDocumentGeometry;
 // The way into a document from a file, for converting one format to another
 // with no renderer.
 export 'src/importer/in_memory_import.dart'

@@ -47,14 +47,9 @@ final class MissingGeneratedAssetEntryException implements Exception {
       'the app, or add these lines to pubspec.yaml by hand:\n\n'
       '$generatedAssetsPubspecSnippet\n',
     );
-    // TODO(package-generated-assets): a third-party package that generates
-    // assets for its consumers has no supported path yet. flutter_scene builds
-    // its own engine shaders into its own tree (its pubspec lists the
-    // directory, and only a keeper file is published), which another package
-    // could copy, but nothing packages that as reusable API.
     buffer.write(
-      '\nA package that generates assets for its consumers must list its own '
-      'generated directory the same way, or use a DataAssets asset mode.\n',
+      '\nA package that builds its own assets with buildPackageAssets needs the '
+      'same lines in the pubspec.yaml of the package they are built into.\n',
     );
     return buffer.toString();
   }
