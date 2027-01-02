@@ -185,7 +185,7 @@ double? lodBaseRange})` gives LOD, texture layers, holes, colliders and live edi
 - Edits: `sculptTerrain(data, brush:, x:, z:)`, `paintTerrainLayer(data, brush:, layer:, x:, z:)`,
   `paintTerrainHole(data, brush:, hole:, x:, z:)`, `TerrainBrush({kind = raise, radius, strength, falloff, ...})`.
 - Queries: `heightAt`, `normalAt` (null in holes and off the terrain), `layerAt`, `raycast(origin, direction)`.
-- `terrain.foliage.add(TerrainFoliageRecipe({geometry, material, layer, density, cullDistance, ...}))` scatters instances.
+- `terrain.foliage.add(TerrainFoliageRecipe({geometry, material, layer, density, cullDistance, ...}))` scatters instances. `drawSelector` picks a level of detail per `cellSize` group, `tiled` lays square patches side by side, `slopeAlignment` leans them with the ground.
 - One-shot captures: `await Scene.preload(terrain: true)`.
 
 ---
