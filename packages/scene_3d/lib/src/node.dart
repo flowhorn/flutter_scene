@@ -1196,7 +1196,8 @@ base class Node implements SceneGraph {
   ///
   /// An attribute missing from any one primitive is dropped from the whole
   /// result, since the merged mesh carries a single attribute set. Skinned
-  /// geometry contributes its bind pose.
+  /// geometry contributes its bind pose. The joints are kept only when the
+  /// subtree has a single mesh, since others may use another skeleton.
   ///
   /// Throws a [StateError] when the subtree holds no triangles, or holds
   /// geometry this cannot read: caller-managed vertex buffers

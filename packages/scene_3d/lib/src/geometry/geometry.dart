@@ -1008,7 +1008,8 @@ abstract class Geometry {
   /// internally, so it is safe to send to a background isolate and derive
   /// new geometry from (see [MeshData.unweld], [MeshData.extractEdges]).
   /// Attributes the engine did not retain come back null; skinned geometry
-  /// returns bind-pose positions and no joint data.
+  /// returns bind-pose positions with their [MeshData.joints] and
+  /// [MeshData.weights].
   ///
   /// Throws a [StateError] when [isReadable] is false.
   /// {@category Geometry}
@@ -1029,8 +1030,11 @@ abstract class Geometry {
     Float32List? texCoords1;
     Float32List? colors;
     Float32List? tangents;
+    Float32List? joints;
+    Float32List? weights;
     if (interleaved != null) {
-      final stride = this is SkinnedGeometry
+      final skinned = this is SkinnedGeometry;
+      final stride = skinned
           ? kSkinnedPerVertexSize ~/ 4
           : kUnskinnedPerVertexSize ~/ 4;
       final floats = Float32List.sublistView(interleaved);
@@ -1040,6 +1044,10 @@ abstract class Geometry {
       texCoords1 = Float32List(_vertexCount * 2);
       colors = Float32List(_vertexCount * 4);
       tangents = Float32List(_vertexCount * 4);
+      if (skinned) {
+        joints = Float32List(_vertexCount * 4);
+        weights = Float32List(_vertexCount * 4);
+      }
       for (var v = 0; v < _vertexCount; v++) {
         final base = v * stride;
         positions[v * 3] = floats[base];
@@ -1060,6 +1068,8 @@ abstract class Geometry {
         tangents[v * 4 + 1] = floats[base + 15];
         tangents[v * 4 + 2] = floats[base + 16];
         tangents[v * 4 + 3] = floats[base + 17];
+        joints?.setRange(v * 4, v * 4 + 4, floats, base + 18);
+        weights?.setRange(v * 4, v * 4 + 4, floats, base + 22);
       }
     } else {
       positions = Float32List.fromList(soaPositions!);
@@ -1091,6 +1101,8 @@ abstract class Geometry {
       texCoords1: texCoords1,
       colors: colors,
       tangents: tangents,
+      joints: joints,
+      weights: weights,
       indices: indices,
       primitiveType: primitiveType,
       customAttributes: {

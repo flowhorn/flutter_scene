@@ -1,5 +1,6 @@
 ## Unreleased
 
+* `Geometry.extractMeshData` returns the joints and weights of a skinned mesh, as `MeshData.joints` and `MeshData.weights`.
 * A perspective view no longer draws what its large opaque meshes hide. Walls, floors and other big occluders are drawn into a small depth image on the CPU each frame and whole groups of meshes behind them are skipped, which takes about 40% off the script time of a frame inside a building of ten thousand moving objects on the web. A view with nothing to hide behind stops asking.
 * On the web the batching and occlusion code is a deferred library fetched when a scene first holds 64 meshes, and `--dart-define=flutter_scene.scene_scale=false` builds an app without it.
 * Meshes that hold still are batched on their own. About half a second after they settle, opaque `PhysicallyBasedMaterial` and `UnlitMaterial` meshes that share a material are merged into shared world-space buffers and drawn as one, and the batch comes apart the moment one of them moves, hides or changes. Ten thousand different static meshes cost about a twentieth of the script time a frame they did on the web, and ten thousand copies of one mesh about a tenth, for a copy of their vertices in memory.

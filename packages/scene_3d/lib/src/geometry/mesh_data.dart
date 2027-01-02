@@ -148,6 +148,8 @@ class MeshData {
     this.texCoords1,
     this.colors,
     this.tangents,
+    this.joints,
+    this.weights,
     this.indices,
     this.primitiveType = gpu.PrimitiveType.triangle,
     this.customAttributes = const {},
@@ -220,6 +222,18 @@ class MeshData {
 
   /// Vertex tangents (four floats each), or null to derive tangent space.
   final Float32List? tangents;
+
+  /// The four joints each vertex of a skinned mesh follows, as indices into
+  /// `Skin.joints`, or null for a mesh without them.
+  ///
+  /// `Geometry.extractMeshData` fills these in, for work that follows the
+  /// skeleton, such as attaching points to a character. [transformed] keeps
+  /// them. The other derivations drop them, and so does building a
+  /// `MeshGeometry`, which draws without a skeleton.
+  final Float32List? joints;
+
+  /// How strongly each of the [joints] pulls its vertex, four floats each.
+  final Float32List? weights;
 
   /// Triangle (or line/point) indices, or null for a non-indexed mesh.
   final List<int>? indices;
@@ -327,6 +341,8 @@ class MeshData {
       texCoords1: texCoords1,
       colors: colors,
       tangents: outTangents,
+      joints: joints,
+      weights: weights,
       indices: mirrored ? _reversedWinding() : indices,
       primitiveType: primitiveType,
       customAttributes: customAttributes,
